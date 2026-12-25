@@ -867,7 +867,8 @@ Freenect2DeviceImpl::Freenect2DeviceImpl(Freenect2Impl* context, const PacketPip
 
 Freenect2DeviceImpl::~Freenect2DeviceImpl()
 {
-  close();
+  if (getState() != DeviceClosed)
+    close();
   context_->removeDevice(this);
 
   delete pipeline_;
