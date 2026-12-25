@@ -867,7 +867,8 @@ Freenect2DeviceImpl::Freenect2DeviceImpl(Freenect2Impl* context, const PacketPip
 
 Freenect2DeviceImpl::~Freenect2DeviceImpl()
 {
-  close();
+  if (getState() != DeviceClosed)
+    close();
   context_->removeDevice(this);
 
   delete pipeline_;
@@ -1500,7 +1501,8 @@ bool Freenect2DeviceImpl::close()
    *
    * Shut down Kinect explicitly on Mac and wait a fixed time.
    */
-  if (!command_tx_.execute(ShutdownCommand(nextCommandSeq()), result))
+  const bool shutdown_sent = command_tx_.execute(ShutdownCommand(nextCommandSeq()), result);
+  if (!shutdown_sent)
     success = false;
   libfreenect2::this_thread::sleep_for(libfreenect2::chrono::milliseconds(4 * 1000));
 #endif
@@ -1513,10 +1515,19 @@ bool Freenect2DeviceImpl::close()
 
   if (has_usb_interfaces_)
   {
-    LOG_INFO << "releasing usb interfaces...";
+#ifdef __APPLE__
+    if (shutdown_sent)
+    {
+      LOG_INFO << "skipping interface release after macOS shutdown; libusb_close will release the handle";
+    }
+    else
+#endif
+    {
+      LOG_INFO << "releasing usb interfaces...";
 
-    if (usb_control_.releaseInterfaces() != UsbControl::Success)
-      success = false;
+      if (usb_control_.releaseInterfaces() != UsbControl::Success)
+        success = false;
+    }
     has_usb_interfaces_ = false;
   }
 
